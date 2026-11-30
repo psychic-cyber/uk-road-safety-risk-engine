@@ -1,0 +1,6 @@
+,precision,recall,f1-score,support
+Slight (Class 0),0.8277,0.674,0.743,14976.0
+Serious/Fatal (Class 1),0.398,0.6057,0.4804,5329.0
+accuracy,0.6561,0.6561,0.6561,0.6561
+macro avg,0.6129,0.6399,0.6117,20305.0
+weighted avg,0.7149,0.6561,0.6741,20305.0

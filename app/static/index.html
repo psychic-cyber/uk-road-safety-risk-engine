@@ -1,0 +1,718 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>UK Road Safety | Explainable AI Geospatial Risk Engine</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Leaflet Map CSS & JS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="https://unpkg.com/leaflet.heat@0.2.0/dist/leaflet-heat.js"></script>
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap');
+
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            background-color: #070b14;
+            color: #f1f5f9;
+        }
+
+        .glass-panel {
+            background: linear-gradient(135deg, rgba(17, 24, 39, 0.75) 0%, rgba(15, 23, 42, 0.85) 100%);
+            backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.07);
+            box-shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.5);
+        }
+
+        .glass-panel-hover:hover {
+            border-color: rgba(99, 102, 241, 0.35);
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        #map {
+            height: 600px;
+            width: 100%;
+            border-radius: 1rem;
+        }
+
+        /* Custom scrollbars */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: #0b0f19;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: #1e293b;
+            border-radius: 3px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: #334155;
+        }
+
+        .img-hover-zoom {
+            transition: transform 0.3s ease, filter 0.3s ease;
+        }
+
+        .img-hover-zoom:hover {
+            transform: scale(1.02);
+            filter: brightness(1.05);
+        }
+    </style>
+</head>
+
+<body class="min-h-screen flex flex-col selection:bg-indigo-500 selection:text-white">
+
+    <!-- Top Navbar -->
+    <header
+        class="glass-panel sticky top-0 z-50 px-8 py-4 border-b border-gray-800/80 flex justify-between items-center">
+        <div class="flex items-center space-x-4">
+            <div
+                class="h-11 w-11 bg-gradient-to-tr from-indigo-600 to-violet-500 rounded-xl flex items-center justify-center text-white text-xl shadow-lg shadow-indigo-500/25 border border-indigo-400/30">
+                <i class="fa-solid fa-shield-halved"></i>
+            </div>
+            <div>
+                <div class="flex items-center space-x-2">
+                    <h1 class="text-lg font-bold text-white tracking-tight">UK Road Safety Risk Engine</h1>
+                    <span
+                        class="text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">Production
+                        XAI</span>
+                </div>
+                <p class="text-xs text-gray-400 font-medium">Explainable Geospatial Risk Modelling • STATS19 Cohort</p>
+            </div>
+        </div>
+
+        <div class="flex items-center space-x-3">
+            <div
+                class="flex items-center space-x-2 bg-gray-900/80 px-3 py-1.5 rounded-xl border border-gray-800 text-xs text-gray-300">
+                <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                <span class="font-semibold text-emerald-400">CatBoost Champion</span>
+                <span class="text-gray-500">|</span>
+                <span>F1-Macro: <strong>0.6117</strong></span>
+            </div>
+            <div
+                class="bg-gray-900/80 px-3 py-1.5 rounded-xl border border-gray-800 text-xs text-indigo-300 font-medium">
+                <i class="fa-solid fa-database mr-1.5 text-indigo-400"></i> SQLite + Parquet
+            </div>
+        </div>
+    </header>
+
+    <!-- Sub-Navbar / Navigation Tabs -->
+    <div class="bg-[#0b101d]/90 border-b border-gray-800/80 px-8 py-2.5 flex space-x-3">
+        <button onclick="switchTab('overview')" id="tab-overview"
+            class="tab-btn px-4 py-2 rounded-lg text-xs font-bold transition flex items-center bg-indigo-600 text-white shadow-md shadow-indigo-600/20">
+            <i class="fa-solid fa-chart-pie mr-2"></i>Executive Telemetry
+        </button>
+        <button onclick="switchTab('map-view')" id="tab-map-view"
+            class="tab-btn px-4 py-2 rounded-lg text-xs font-semibold text-gray-400 hover:text-white hover:bg-gray-800/60 transition flex items-center">
+            <i class="fa-solid fa-map-location-dot mr-2"></i>Geospatial Heatmap
+        </button>
+        <button onclick="switchTab('simulator')" id="tab-simulator"
+            class="tab-btn px-4 py-2 rounded-lg text-xs font-semibold text-gray-400 hover:text-white hover:bg-gray-800/60 transition flex items-center">
+            <i class="fa-solid fa-sliders mr-2"></i>Scenario Risk Simulator
+        </button>
+        <button onclick="switchTab('xai')" id="tab-xai"
+            class="tab-btn px-4 py-2 rounded-lg text-xs font-semibold text-gray-400 hover:text-white hover:bg-gray-800/60 transition flex items-center">
+            <i class="fa-solid fa-brain mr-2"></i>Explainable AI & Diagnostics
+        </button>
+    </div>
+
+    <!-- Main Container -->
+    <main class="flex-1 p-8 max-w-7xl mx-auto w-full space-y-6">
+
+        <!-- ============================================================== -->
+        <!-- TAB 1: EXECUTIVE TELEMETRY                                     -->
+        <!-- ============================================================== -->
+        <section id="view-overview" class="space-y-6">
+            <!-- 4 Equal KPI Cards -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+                <div class="glass-panel glass-panel-hover p-6 rounded-2xl">
+                    <div class="flex justify-between items-center mb-2">
+                        <span class="text-xs font-bold text-gray-400 uppercase tracking-wider">Total Crashes
+                            Analysed</span>
+                        <i class="fa-solid fa-car-crash text-gray-500"></i>
+                    </div>
+                    <div class="text-3xl font-extrabold text-white tracking-tight">101,523</div>
+                    <div class="mt-2 text-[11px] text-gray-400 flex items-center">
+                        <span class="text-emerald-400 font-bold mr-1.5"><i class="fa-solid fa-check"></i> 100%</span>
+                        STATS19 Ingested
+                    </div>
+                </div>
+
+                <div class="glass-panel glass-panel-hover p-6 rounded-2xl">
+                    <div class="flex justify-between items-center mb-2">
+                        <span class="text-xs font-bold text-gray-400 uppercase tracking-wider">Slight Severity (Class
+                            0)</span>
+                        <i class="fa-solid fa-user-shield text-sky-400"></i>
+                    </div>
+                    <div class="text-3xl font-extrabold text-sky-400 tracking-tight">74,880</div>
+                    <div class="mt-2 text-[11px] text-gray-400">
+                        <span class="font-bold text-sky-400">73.8%</span> majority proportion
+                    </div>
+                </div>
+
+                <div class="glass-panel glass-panel-hover p-6 rounded-2xl">
+                    <div class="flex justify-between items-center mb-2">
+                        <span class="text-xs font-bold text-gray-400 uppercase tracking-wider">Fatal / Serious (Class
+                            1)</span>
+                        <i class="fa-solid fa-triangle-exclamation text-rose-400"></i>
+                    </div>
+                    <div class="text-3xl font-extrabold text-rose-400 tracking-tight">26,643</div>
+                    <div class="mt-2 text-[11px] text-gray-400">
+                        <span class="font-bold text-rose-400">26.2%</span> target minority class
+                    </div>
+                </div>
+
+                <div class="glass-panel glass-panel-hover p-6 rounded-2xl">
+                    <div class="flex justify-between items-center mb-2">
+                        <span class="text-xs font-bold text-gray-400 uppercase tracking-wider">Champion PR-AUC</span>
+                        <i class="fa-solid fa-award text-indigo-400"></i>
+                    </div>
+                    <div class="text-3xl font-extrabold text-indigo-400 tracking-tight">0.4515</div>
+                    <div class="mt-2 text-[11px] text-emerald-400 font-semibold flex items-center">
+                        <i class="fa-solid fa-arrow-trend-up mr-1"></i> +73.6% over 0.26 Baseline
+                    </div>
+                </div>
+            </div>
+
+            <!-- Balanced 2-Column Section -->
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                <!-- Left: Benchmark Table & SMOTE Distribution (7 Cols) -->
+                <div class="lg:col-span-7 space-y-6">
+                    <div class="glass-panel p-6 rounded-2xl">
+                        <div class="flex justify-between items-center mb-4">
+                            <h3 class="text-sm font-bold text-white flex items-center">
+                                <i class="fa-solid fa-table-list mr-2 text-indigo-400"></i> Multi-Model Benchmark
+                                Comparison
+                            </h3>
+                            <span class="text-[11px] text-gray-400">Stratified 20% Hold-Out</span>
+                        </div>
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left text-xs text-gray-300">
+                                <thead
+                                    class="text-[11px] text-gray-400 uppercase bg-gray-800/40 border-b border-gray-700/60">
+                                    <tr>
+                                        <th class="py-3 px-3">Architecture</th>
+                                        <th class="py-3 px-3">PR-AUC</th>
+                                        <th class="py-3 px-3">ROC-AUC</th>
+                                        <th class="py-3 px-3">F1-Macro</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="divide-y divide-gray-800/80">
+                                    <tr class="bg-indigo-950/25 text-white font-bold">
+                                        <td class="py-3 px-3 flex items-center"><i
+                                                class="fa-solid fa-trophy text-amber-400 mr-2"></i>CatBoost (Champion)
+                                        </td>
+                                        <td class="py-3 px-3 text-emerald-400">0.4515</td>
+                                        <td class="py-3 px-3">0.6890</td>
+                                        <td class="py-3 px-3">0.6117</td>
+                                    </tr>
+                                    <tr>
+                                        <td class="py-2.5 px-3">LightGBM</td>
+                                        <td class="py-2.5 px-3">0.4512</td>
+                                        <td class="py-2.5 px-3 text-emerald-400 font-semibold">0.6899</td>
+                                        <td class="py-2.5 px-3">0.6083</td>
+                                    </tr>
+                                    <tr>
+                                        <td class="py-2.5 px-3">XGBoost (Cost-Sensitive)</td>
+                                        <td class="py-2.5 px-3">0.4502</td>
+                                        <td class="py-2.5 px-3">0.6879</td>
+                                        <td class="py-2.5 px-3">0.6086</td>
+                                    </tr>
+                                    <tr>
+                                        <td class="py-2.5 px-3">PyTorch TabNet</td>
+                                        <td class="py-2.5 px-3">0.4297</td>
+                                        <td class="py-2.5 px-3">0.6734</td>
+                                        <td class="py-2.5 px-3">0.5300</td>
+                                    </tr>
+                                    <tr class="text-gray-400">
+                                        <td class="py-2.5 px-3">Logistic Regression (Baseline)</td>
+                                        <td class="py-2.5 px-3">0.4159</td>
+                                        <td class="py-2.5 px-3">0.6585</td>
+                                        <td class="py-2.5 px-3">0.5812</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- Figure 7 Even Placement -->
+                    <div class="glass-panel p-5 rounded-2xl">
+                        <div class="text-xs font-bold text-gray-300 mb-3 flex items-center">
+                            <i class="fa-solid fa-scale-balanced mr-2 text-indigo-400"></i> Figure 7: Severity Balancing
+                            via Borderline-SMOTE
+                        </div>
+                        <img src="/figures/figure7_class_imbalance_distribution.png"
+                            class="w-full rounded-xl img-hover-zoom border border-gray-800" alt="SMOTE Strategy">
+                    </div>
+                </div>
+
+                <!-- Right: Figure 1 Confusion Matrix (5 Cols) -->
+                <div class="lg:col-span-5 flex flex-col">
+                    <div class="glass-panel p-6 rounded-2xl h-full flex flex-col justify-between">
+                        <div>
+                            <div class="flex justify-between items-center mb-2">
+                                <h3 class="text-sm font-bold text-white flex items-center">
+                                    <i class="fa-solid fa-arrows-split-up-and-left mr-2 text-indigo-400"></i> Test
+                                    Confusion Matrix
+                                </h3>
+                                <span
+                                    class="text-[10px] bg-rose-500/20 text-rose-300 px-2 py-0.5 rounded font-bold">60.57%
+                                    Recall</span>
+                            </div>
+                            <p class="text-xs text-gray-400 mb-4">Evaluated on 20,305 unseen test incidents. CatBoost
+                                correctly flags over 60% of critical crashes.</p>
+                        </div>
+                        <div
+                            class="bg-gray-950/60 p-3 rounded-xl border border-gray-800/80 flex items-center justify-center my-auto">
+                            <img src="/figures/figure1_confusion_matrix.png" class="w-full rounded-lg img-hover-zoom"
+                                alt="Confusion Matrix">
+                        </div>
+                        <div
+                            class="mt-4 p-3 bg-gray-900/60 rounded-xl border border-gray-800 text-[11px] text-gray-400 flex items-center justify-between">
+                            <span>Negative Weight ($\omega_{pos}$): <strong>2.81</strong></span>
+                            <span>Optimal Cut-off: <strong>0.50</strong></span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ============================================================== -->
+        <!-- TAB 2: GEOSPATIAL MAP VIEW                                     -->
+        <!-- ============================================================== -->
+        <section id="view-map" class="hidden space-y-4">
+            <div class="glass-panel p-5 rounded-2xl flex flex-wrap justify-between items-center gap-4">
+                <div>
+                    <h2 class="text-base font-bold text-white flex items-center">
+                        <i class="fa-solid fa-map-location mr-2 text-indigo-400"></i> Great Britain High-Risk Incident
+                        Density Heatmap
+                    </h2>
+                    <p class="text-xs text-gray-400 mt-0.5">High-density collision corridors across Greater London, West
+                        Midlands, Greater Manchester, and Central Scotland.</p>
+                </div>
+                <!-- Heatmap Legend -->
+                <div
+                    class="flex items-center space-x-4 bg-gray-950/60 px-4 py-2 rounded-xl border border-gray-800 text-xs">
+                    <span class="text-gray-400 font-semibold">Density:</span>
+                    <span class="flex items-center"><span class="w-2.5 h-2.5 rounded-full bg-blue-500 mr-1.5"></span>
+                        Low</span>
+                    <span class="flex items-center"><span class="w-2.5 h-2.5 rounded-full bg-emerald-400 mr-1.5"></span>
+                        Moderate</span>
+                    <span class="flex items-center"><span class="w-2.5 h-2.5 rounded-full bg-amber-400 mr-1.5"></span>
+                        High</span>
+                    <span class="flex items-center"><span
+                            class="w-2.5 h-2.5 rounded-full bg-rose-500 mr-1.5 animate-ping"></span> Critical
+                        Hotspot</span>
+                </div>
+            </div>
+            <div class="glass-panel p-2 rounded-2xl">
+                <div id="map"></div>
+            </div>
+        </section>
+
+        <!-- ============================================================== -->
+        <!-- TAB 3: SCENARIO RISK SIMULATOR                                 -->
+        <!-- ============================================================== -->
+        <section id="view-simulator" class="hidden">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+                <!-- Simulator Form (7 Cols) -->
+                <div class="glass-panel p-6 rounded-2xl lg:col-span-7 space-y-5">
+                    <div class="border-b border-gray-800/80 pb-3">
+                        <h2 class="text-sm font-bold text-white flex items-center">
+                            <i class="fa-solid fa-calculator text-indigo-400 mr-2"></i> Real-Time Severity Risk
+                            Parameter Matrix
+                        </h2>
+                        <p class="text-xs text-gray-400 mt-1">Configure incident telemetry to trigger live CatBoost
+                            model inference.</p>
+                    </div>
+
+                    <form id="sim-form" onsubmit="event.preventDefault(); runPrediction();" class="space-y-4">
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                            <div>
+                                <label class="block text-xs font-semibold text-gray-300 mb-1.5">Speed Limit</label>
+                                <select id="sim-speed"
+                                    class="w-full bg-gray-800/90 border border-gray-700/80 rounded-xl px-3 py-2 text-xs text-white focus:border-indigo-500 focus:outline-none">
+                                    <option value="20">20 mph (Urban Calm)</option>
+                                    <option value="30" selected>30 mph (Standard Built-up)</option>
+                                    <option value="40">40 mph</option>
+                                    <option value="50">50 mph</option>
+                                    <option value="60">60 mph (Single Carriageway)</option>
+                                    <option value="70">70 mph (Motorway)</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-gray-300 mb-1.5">Road
+                                    Configuration</label>
+                                <select id="sim-road"
+                                    class="w-full bg-gray-800/90 border border-gray-700/80 rounded-xl px-3 py-2 text-xs text-white focus:border-indigo-500 focus:outline-none">
+                                    <option value="6" selected>Single carriageway</option>
+                                    <option value="3">Dual carriageway</option>
+                                    <option value="1">Roundabout</option>
+                                    <option value="2">One way street</option>
+                                    <option value="7">Slip road</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-gray-300 mb-1.5">Area Designation</label>
+                                <select id="sim-area"
+                                    class="w-full bg-gray-800/90 border border-gray-700/80 rounded-xl px-3 py-2 text-xs text-white focus:border-indigo-500 focus:outline-none">
+                                    <option value="1" selected>Urban</option>
+                                    <option value="2">Rural (Isolated High Speed)</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 pt-1">
+                            <div>
+                                <label class="block text-xs font-semibold text-gray-300 mb-1.5">Atmospheric
+                                    Condition</label>
+                                <select id="sim-weather"
+                                    class="w-full bg-gray-800/90 border border-gray-700/80 rounded-xl px-3 py-2 text-xs text-white focus:border-indigo-500 focus:outline-none">
+                                    <option value="1" selected>Fine (Clear)</option>
+                                    <option value="2">Raining no high winds</option>
+                                    <option value="3">Snowing</option>
+                                    <option value="5">Raining + High winds</option>
+                                    <option value="8">Fog or mist</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-gray-300 mb-1.5">Lighting State</label>
+                                <select id="sim-light"
+                                    class="w-full bg-gray-800/90 border border-gray-700/80 rounded-xl px-3 py-2 text-xs text-white focus:border-indigo-500 focus:outline-none">
+                                    <option value="1" selected>Daylight</option>
+                                    <option value="4">Darkness - lights lit</option>
+                                    <option value="5">Darkness - lights unlit</option>
+                                    <option value="6">Darkness - no street lighting</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-gray-300 mb-1.5">Road Surface</label>
+                                <select id="sim-surface"
+                                    class="w-full bg-gray-800/90 border border-gray-700/80 rounded-xl px-3 py-2 text-xs text-white focus:border-indigo-500 focus:outline-none">
+                                    <option value="1" selected>Dry</option>
+                                    <option value="2">Wet or damp</option>
+                                    <option value="3">Snow / Frost</option>
+                                    <option value="5">Flood</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="border-t border-gray-800/80 pt-3">
+                            <span
+                                class="text-[11px] font-bold text-gray-400 uppercase tracking-wider block mb-2">Vulnerable
+                                Road Users & Vehicle Classification</span>
+                            <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+                                <label
+                                    class="flex items-center space-x-2 bg-gray-900/60 p-3 rounded-xl border border-gray-800 hover:border-gray-700 cursor-pointer transition">
+                                    <input type="checkbox" id="sim-moto"
+                                        class="w-4 h-4 text-indigo-600 rounded bg-gray-800 border-gray-600 focus:ring-0">
+                                    <span class="text-xs text-gray-200 font-medium">Motorcycle Involved</span>
+                                </label>
+                                <label
+                                    class="flex items-center space-x-2 bg-gray-900/60 p-3 rounded-xl border border-gray-800 hover:border-gray-700 cursor-pointer transition">
+                                    <input type="checkbox" id="sim-ped"
+                                        class="w-4 h-4 text-indigo-600 rounded bg-gray-800 border-gray-600 focus:ring-0">
+                                    <span class="text-xs text-gray-200 font-medium">Pedestrian In Road</span>
+                                </label>
+                                <label
+                                    class="flex items-center space-x-2 bg-gray-900/60 p-3 rounded-xl border border-gray-800 hover:border-gray-700 cursor-pointer transition">
+                                    <input type="checkbox" id="sim-hgv"
+                                        class="w-4 h-4 text-indigo-600 rounded bg-gray-800 border-gray-600 focus:ring-0">
+                                    <span class="text-xs text-gray-200 font-medium">HGV / Heavy Truck</span>
+                                </label>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 pt-1">
+                            <div>
+                                <label class="block text-xs font-semibold text-gray-300 mb-1">Crash Hour: <span
+                                        id="val-hour" class="text-indigo-400 font-bold">18:00</span></label>
+                                <input type="range" id="sim-hour" min="0" max="23" value="18"
+                                    oninput="document.getElementById('val-hour').innerText = this.value + ':00'"
+                                    class="w-full accent-indigo-500">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-gray-300 mb-1">Driver Age: <span
+                                        id="val-age" class="text-indigo-400 font-bold">36 yrs</span></label>
+                                <input type="range" id="sim-age" min="17" max="85" value="36"
+                                    oninput="document.getElementById('val-age').innerText = this.value + ' yrs'"
+                                    class="w-full accent-indigo-500">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-gray-300 mb-1">Vehicles: <span
+                                        id="val-veh" class="text-indigo-400 font-bold">2</span></label>
+                                <input type="range" id="sim-veh" min="1" max="6" value="2"
+                                    oninput="document.getElementById('val-veh').innerText = this.value"
+                                    class="w-full accent-indigo-500">
+                            </div>
+                        </div>
+
+                        <button type="submit"
+                            class="w-full bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 text-white font-bold py-3.5 rounded-xl shadow-lg shadow-indigo-600/30 transition flex items-center justify-center space-x-2 text-xs uppercase tracking-wider">
+                            <i class="fa-solid fa-bolt"></i>
+                            <span>Execute Severity Inference</span>
+                        </button>
+                    </form>
+                </div>
+
+                <!-- Live Prediction Output Card (5 Cols) -->
+                <div class="glass-panel p-6 rounded-2xl lg:col-span-5 space-y-6">
+                    <div>
+                        <div class="flex justify-between items-center mb-1">
+                            <h3 class="text-sm font-bold text-white flex items-center">
+                                <i class="fa-solid fa-microchip text-indigo-400 mr-2"></i>Live Model Diagnostic
+                            </h3>
+                            <span
+                                class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                                <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 mr-1 animate-pulse"></span> Active
+                            </span>
+                        </div>
+                        <p class="text-xs text-gray-400">Real-time inference generated by the CatBoost ensemble engine.
+                        </p>
+                    </div>
+
+                    <!-- Visual Radial Progress / Meter -->
+                    <div
+                        class="bg-gray-950/80 p-6 rounded-2xl border border-gray-800 text-center relative overflow-hidden">
+                        <div class="text-xs uppercase tracking-wider font-semibold text-gray-400 mb-1">Estimated Fatal /
+                            Serious Probability</div>
+                        <div class="text-5xl font-black text-gray-300 tracking-tight my-2" id="res-prob">-- %</div>
+                        <div class="w-full bg-gray-800 h-2.5 rounded-full overflow-hidden my-3">
+                            <div id="prob-bar" class="bg-gray-600 h-full rounded-full transition-all duration-500"
+                                style="width: 0%"></div>
+                        </div>
+                        <span
+                            class="text-xs uppercase font-extrabold tracking-wider px-3 py-1 rounded-full inline-block bg-gray-800 text-gray-400"
+                            id="res-badge">Awaiting Execution</span>
+                    </div>
+
+                    <!-- Local SHAP Factor Attribution List -->
+                    <div>
+                        <h4 class="text-xs font-bold text-gray-300 uppercase tracking-wider mb-2.5 flex items-center">
+                            <i class="fa-solid fa-circle-nodes mr-1.5 text-indigo-400"></i> Local Attributed Risk
+                            Drivers
+                        </h4>
+                        <div class="space-y-2" id="res-drivers">
+                            <div
+                                class="text-xs text-gray-500 italic p-3 bg-gray-900/40 rounded-xl border border-gray-800/60 text-center">
+                                Modify input telemetry and click execute to evaluate situational risk factors.
+                            </div>
+                        </div>
+                    </div>
+
+                    <div
+                        class="p-3.5 bg-indigo-950/20 rounded-xl border border-indigo-500/20 text-[11px] text-indigo-300 flex items-center justify-between">
+                        <span><i class="fa-solid fa-circle-info mr-1.5"></i> Decision Cut-off:
+                            <strong>0.50</strong></span>
+                        <span>Evaluation: <strong>Cost-Sensitive</strong></span>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ============================================================== -->
+        <!-- TAB 4: EXPLAINABLE AI & BENCHMARKS (EQUAL 4-CARD GRID)          -->
+        <!-- ============================================================== -->
+        <section id="view-xai" class="hidden space-y-6">
+            <div class="glass-panel p-5 rounded-2xl flex justify-between items-center">
+                <div>
+                    <h2 class="text-base font-bold text-white flex items-center">
+                        <i class="fa-solid fa-brain mr-2 text-indigo-400"></i> TreeSHAP Interpretability & Verification
+                        Suite
+                    </h2>
+                    <p class="text-xs text-gray-400 mt-0.5">Publication-ready evaluation figures generated on unseen
+                        hold-out STATS19 test splits[cite: 17, 18, 19, 20].</p>
+                </div>
+                <span
+                    class="text-xs bg-indigo-500/20 text-indigo-300 px-3 py-1 rounded-full border border-indigo-500/30">
+                    <i class="fa-solid fa-circle-check mr-1"></i> 7 Thesis Figures Exported
+                </span>
+            </div>
+
+            <!-- 2x2 Clean Balanced Image Grid -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <!-- Card 1: Beeswarm -->
+                <div class="glass-panel p-5 rounded-2xl flex flex-col justify-between">
+                    <div>
+                        <div class="flex justify-between items-center mb-1">
+                            <h3 class="text-xs font-bold text-white uppercase tracking-wider">Figure 4: Global SHAP
+                                Summary Beeswarm</h3>
+                            <span class="text-[10px] text-gray-400 font-mono">TreeSHAP</span>
+                        </div>
+                        <p class="text-[11px] text-gray-400 mb-3">Directional feature attributions: Pink points
+                            represent high values pushing toward fatal severity[cite: 19].</p>
+                    </div>
+                    <div class="bg-gray-950/60 p-2 rounded-xl border border-gray-800">
+                        <img src="/figures/figure4_shap_beeswarm.png" class="w-full rounded-lg img-hover-zoom"
+                            alt="SHAP Beeswarm">
+                    </div>
+                </div>
+
+                <!-- Card 2: Mean Absolute Bar -->
+                <div class="glass-panel p-5 rounded-2xl flex flex-col justify-between">
+                    <div>
+                        <div class="flex justify-between items-center mb-1">
+                            <h3 class="text-xs font-bold text-white uppercase tracking-wider">Figure 5: Mean Absolute
+                                SHAP Importance</h3>
+                            <span class="text-[10px] text-gray-400 font-mono">Impact Score</span>
+                        </div>
+                        <p class="text-[11px] text-gray-400 mb-3">Vulnerable road users (`has_motorcycle`) and collision
+                            density rank as primary drivers.</p>
+                    </div>
+                    <div class="bg-gray-950/60 p-2 rounded-xl border border-gray-800">
+                        <img src="/figures/figure5_shap_feature_importance.png" class="w-full rounded-lg img-hover-zoom"
+                            alt="SHAP Bar">
+                    </div>
+                </div>
+
+                <!-- Card 3: Multi-Model Benchmark -->
+                <div class="glass-panel p-5 rounded-2xl flex flex-col justify-between">
+                    <div>
+                        <div class="flex justify-between items-center mb-1">
+                            <h3 class="text-xs font-bold text-white uppercase tracking-wider">Figure 6: Multi-Model
+                                Comparative Benchmarking</h3>
+                            <span class="text-[10px] text-gray-400 font-mono">5 Models</span>
+                        </div>
+                        <p class="text-[11px] text-gray-400 mb-3">Comparative evaluation demonstrating CatBoost
+                            outperforming LightGBM, XGBoost, and TabNet[cite: 8].</p>
+                    </div>
+                    <div class="bg-gray-950/60 p-2 rounded-xl border border-gray-800">
+                        <img src="/figures/figure6_model_benchmark_comparison.png"
+                            class="w-full rounded-lg img-hover-zoom" alt="Model Benchmark">
+                    </div>
+                </div>
+
+                <!-- Card 4: Precision-Recall Curve -->
+                <div class="glass-panel p-5 rounded-2xl flex flex-col justify-between">
+                    <div>
+                        <div class="flex justify-between items-center mb-1">
+                            <h3 class="text-xs font-bold text-white uppercase tracking-wider">Figure 2: Precision-Recall
+                                Curve (PR-AUC)</h3>
+                            <span class="text-[10px] text-gray-400 font-mono">Hold-Out Test</span>
+                        </div>
+                        <p class="text-[11px] text-gray-400 mb-3">Primary evaluation metric on class-imbalanced data,
+                            achieving 0.4515 PR-AUC over a 0.26 baseline[cite: 17].</p>
+                    </div>
+                    <div class="bg-gray-950/60 p-2 rounded-xl border border-gray-800">
+                        <img src="/figures/figure2_pr_curve.png" class="w-full rounded-lg img-hover-zoom"
+                            alt="PR Curve">
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- App JavaScript Logic -->
+    <script>
+        let mapInstance = null;
+
+        function switchTab(tabId) {
+            ['overview', 'map-view', 'simulator', 'xai'].forEach(t => {
+                const view = document.getElementById('view-' + (t === 'map-view' ? 'map' : t));
+                const btn = document.getElementById('tab-' + t);
+                if (t === tabId) {
+                    view.classList.remove('hidden');
+                    btn.className = "tab-btn px-4 py-2 rounded-lg text-xs font-bold transition flex items-center bg-indigo-600 text-white shadow-md shadow-indigo-600/20";
+                } else {
+                    view.classList.add('hidden');
+                    btn.className = "tab-btn px-4 py-2 rounded-lg text-xs font-semibold text-gray-400 hover:text-white hover:bg-gray-800/60 transition flex items-center";
+                }
+            });
+
+            if (tabId === 'map-view') {
+                setTimeout(initMap, 200);
+            }
+        }
+
+        async function initMap() {
+            if (mapInstance) {
+                mapInstance.invalidateSize();
+                return;
+            }
+
+            mapInstance = L.map('map').setView([54.0, -2.5], 6);
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                attribution: '&copy; OpenStreetMap contributors'
+            }).addTo(mapInstance);
+
+            try {
+                const res = await fetch('/api/map-points');
+                const points = await res.json();
+                const heatPoints = points.map(p => [p.latitude, p.longitude, 0.75]);
+                L.heatLayer(heatPoints, {radius: 13, blur: 16, maxZoom: 10}).addTo(mapInstance);
+            } catch (err) {
+                console.error("Map points load error:", err);
+            }
+        }
+
+        async function runPrediction() {
+            const payload = {
+                speed_limit: parseFloat(document.getElementById('sim-speed').value),
+                road_type: parseInt(document.getElementById('sim-road').value),
+                urban_or_rural_area: parseInt(document.getElementById('sim-area').value),
+                weather_conditions: parseInt(document.getElementById('sim-weather').value),
+                light_conditions: parseInt(document.getElementById('sim-light').value),
+                road_surface_conditions: parseInt(document.getElementById('sim-surface').value),
+                has_motorcycle: document.getElementById('sim-moto').checked ? 1 : 0,
+                has_pedestrian: document.getElementById('sim-ped').checked ? 1 : 0,
+                has_hgv: document.getElementById('sim-hgv').checked ? 1 : 0,
+                hour: parseInt(document.getElementById('sim-hour').value),
+                mean_driver_age: parseFloat(document.getElementById('sim-age').value),
+                number_of_vehicles: parseInt(document.getElementById('sim-veh').value),
+                number_of_casualties: 1
+            };
+
+            try {
+                const res = await fetch('/api/predict', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify(payload)
+                });
+                const out = await res.json();
+
+                const probBox = document.getElementById('res-prob');
+                const probBar = document.getElementById('prob-bar');
+                const badge = document.getElementById('res-badge');
+
+                probBox.innerText = out.risk_probability + '%';
+                probBar.style.width = out.risk_probability + '%';
+
+                if (out.is_high_risk) {
+                    probBox.className = "text-5xl font-black text-rose-400 tracking-tight my-2";
+                    probBar.className = "bg-rose-500 h-full rounded-full transition-all duration-500";
+                    badge.className = "text-xs uppercase font-extrabold tracking-wider px-3 py-1 rounded-full inline-block bg-rose-500/20 text-rose-300 border border-rose-500/30";
+                    badge.innerText = "CRITICAL / FATAL SEVERITY RISK";
+                } else {
+                    probBox.className = "text-5xl font-black text-emerald-400 tracking-tight my-2";
+                    probBar.className = "bg-emerald-500 h-full rounded-full transition-all duration-500";
+                    badge.className = "text-xs uppercase font-extrabold tracking-wider px-3 py-1 rounded-full inline-block bg-emerald-500/20 text-emerald-300 border border-emerald-500/30";
+                    badge.innerText = "LOW RISK (SLIGHT INJURY)";
+                }
+
+                const driverContainer = document.getElementById('res-drivers');
+                driverContainer.innerHTML = '';
+                out.local_factors.forEach(f => {
+                    const el = document.createElement('div');
+                    el.className = "flex justify-between items-center text-xs p-2.5 rounded-xl bg-gray-900/60 border border-gray-800";
+                    el.innerHTML = `<span>${f.factor}</span><span class="font-bold ${f.type === 'danger' ? 'text-rose-400' : 'text-amber-400'}">${f.impact}</span>`;
+                    driverContainer.appendChild(el);
+                });
+            } catch (err) {
+                alert("Prediction API error: " + err);
+            }
+        }
+    </script>
+</body>
+
+</html>
