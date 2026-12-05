@@ -1,0 +1,9 @@
+{
+  "model": "CatBoost Cost-Sensitive",
+  "selection_basis": "Operational balance and validation Macro F1",
+  "threshold": 0.55,
+  "validation_macro_f1": 0.6274659868795305,
+  "validation_mcc": 0.25627214491642003,
+  "validation_precision": 0.4387512724804886,
+  "validation_recall": 0.48526928129104896
+}

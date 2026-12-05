@@ -1,0 +1,22 @@
+{
+  "model": "CatBoost Cost-Sensitive V2",
+  "dataset": "Held-out Test",
+  "test_records": 20305,
+  "threshold": 0.55,
+  "average_precision": 0.4535885824105733,
+  "roc_auc": 0.6912461702657448,
+  "macro_f1": 0.6254569552182518,
+  "mcc": 0.2525598142651473,
+  "high_risk_precision": 0.43487747566297413,
+  "high_risk_recall": 0.4862075436291987,
+  "confusion_matrix": [
+    [
+      11609,
+      3367
+    ],
+    [
+      2738,
+      2591
+    ]
+  ]
+}

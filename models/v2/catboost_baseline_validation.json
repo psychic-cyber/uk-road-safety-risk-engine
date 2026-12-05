@@ -1,0 +1,10 @@
+{
+  "model": "CatBoost Cost-Sensitive Baseline V2",
+  "pr_auc_average_precision": 0.4557522584221356,
+  "roc_auc": 0.6915450283724116,
+  "macro_f1": 0.6141281365877576,
+  "mcc": 0.255124009645775,
+  "high_risk_precision": 0.4009691848906561,
+  "high_risk_recall": 0.6055545130418465,
+  "best_iteration": 491
+}

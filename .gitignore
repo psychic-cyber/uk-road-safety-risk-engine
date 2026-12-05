@@ -5,3 +5,21 @@ __pycache__/
 .pytest_cache/
 *.egg-info/
 .DS_Store
+
+# Local backups
+backups/
+
+# Local development configuration
+.env
+.env.*
+!.env.example
+
+# Editor and operating-system files
+.vscode/
+.idea/
+Thumbs.db
+
+# Temporary files
+*.log
+*.tmp
+*.bak
